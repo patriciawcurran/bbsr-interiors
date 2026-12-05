@@ -1,0 +1,50 @@
+name: One-Time Interiors Deployment
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Generate website
+        run: python3 build.py
+
+      - name: Find existing Netlify site
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          SITE_ID=$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
+            "https://api.netlify.com/api/v1/sites?name=bbsr-interiors" \
+            | jq -r '.[] | select(.name == "bbsr-interiors") | .id' \
+            | head -n 1)
+
+          if [ -z "$SITE_ID" ]; then
+            echo "ERROR: Netlify site bbsr-interiors not found."
+            exit 1
+          fi
+
+          echo "NETLIFY_SITE_ID=$SITE_ID" >> "$GITHUB_ENV"
+          echo "Existing Netlify site found."
+
+      - name: Deploy to Netlify production
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          npx --yes netlify-cli deploy \
+            --dir=dist \
+            --prod \
+            --auth="$NETLIFY_AUTH_TOKEN" \
+            --site="$NETLIFY_SITE_ID"
