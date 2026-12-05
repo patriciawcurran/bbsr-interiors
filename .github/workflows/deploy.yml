@@ -19,27 +19,26 @@ jobs:
       - name: Generate website
         run: python3 build.py
 
-      - name: Find existing Netlify site
+      - name: Find Netlify site
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
         run: |
           set -euo pipefail
-
-          SITE_ID=$(curl --fail --silent --show-error \
+          RESPONSE=$(curl --fail --silent --show-error \
             -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
-            "https://api.netlify.com/api/v1/sites?name=bbsr-interiors" \
-            | jq -r '.[] | select(.name == "bbsr-interiors") | .id' \
-            | head -n 1)
+            "https://api.netlify.com/api/v1/sites?per_page=100")
+
+          SITE_ID=$(echo "$RESPONSE" | jq -r \
+            '.[] | select(.name == "bbsr-interiors" or .url == "https://bbsr-interiors.netlify.app") | .id' | head -n 1)
 
           if [ -z "$SITE_ID" ]; then
-            echo "ERROR: Netlify site bbsr-interiors not found."
+            echo "Site not found. Check the Netlify site name and account."
             exit 1
           fi
 
           echo "NETLIFY_SITE_ID=$SITE_ID" >> "$GITHUB_ENV"
-          echo "Existing Netlify site found."
 
-      - name: Deploy to Netlify production
+      - name: Deploy to Netlify
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
         run: |
