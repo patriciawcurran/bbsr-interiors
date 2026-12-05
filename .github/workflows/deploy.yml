@@ -1,4 +1,4 @@
-name: One-Time Interiors Deployment
+name: Create and Deploy Interiors Website
 
 on:
   workflow_dispatch:
@@ -19,26 +19,26 @@ jobs:
       - name: Generate website
         run: python3 build.py
 
-      - name: Find Netlify site
+      - name: Create Netlify site
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
         run: |
           set -euo pipefail
+
           RESPONSE=$(curl --fail --silent --show-error \
+            -X POST \
             -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
-            "https://api.netlify.com/api/v1/sites?per_page=100")
+            -H "Content-Type: application/json" \
+            -d '{}' \
+            https://api.netlify.com/api/v1/sites)
 
-          SITE_ID=$(echo "$RESPONSE" | jq -r \
-            '.[] | select(.name == "bbsr-interiors" or .url == "https://bbsr-interiors.netlify.app") | .id' | head -n 1)
-
-          if [ -z "$SITE_ID" ]; then
-            echo "Site not found. Check the Netlify site name and account."
-            exit 1
-          fi
+          SITE_ID=$(echo "$RESPONSE" | jq -er '.id')
+          SITE_URL=$(echo "$RESPONSE" | jq -er '.ssl_url // .url')
 
           echo "NETLIFY_SITE_ID=$SITE_ID" >> "$GITHUB_ENV"
+          echo "New Netlify URL: $SITE_URL"
 
-      - name: Deploy to Netlify
+      - name: Deploy website
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
         run: |
